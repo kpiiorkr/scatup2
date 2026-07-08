@@ -1,0 +1,985 @@
+{
+  "name": "scatup 블로그 콘텐츠 AX 에이전트",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "node-01",
+      "name": "정기 실행 트리거",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        230,
+        0
+      ],
+      "notes": "매일 오전 9시 자동 실행. 수동 실행: 캔버스에서 'Execute workflow' 버튼"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ★ 시드 키워드를 여기서 수정하세요 (5~7개 권장. 늘리면 유튜브 쿼터 소모 증가)\nconst keywords = ['난청', '보청기', '노인성 난청', '치매 예방', '부모님 보청기'];\nreturn keywords.map(k => ({ json: { keyword: k } }));"
+      },
+      "id": "node-02",
+      "name": "키워드 설정",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://openapi.naver.com/v1/search/news.json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $json.keyword }}"
+            },
+            {
+              "name": "display",
+              "value": "15"
+            },
+            {
+              "name": "sort",
+              "value": "date"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Naver-Client-Id",
+              "value": "YOUR_NAVER_CLIENT_ID"
+            },
+            {
+              "name": "X-Naver-Client-Secret",
+              "value": "YOUR_NAVER_CLIENT_SECRET"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-03",
+      "name": "네이버 뉴스",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        690,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://openapi.naver.com/v1/search/blog.json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $('키워드 설정').item.json.keyword }}"
+            },
+            {
+              "name": "display",
+              "value": "15"
+            },
+            {
+              "name": "sort",
+              "value": "sim"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Naver-Client-Id",
+              "value": "YOUR_NAVER_CLIENT_ID"
+            },
+            {
+              "name": "X-Naver-Client-Secret",
+              "value": "YOUR_NAVER_CLIENT_SECRET"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-04",
+      "name": "네이버 블로그",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        920,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://openapi.naver.com/v1/search/cafearticle.json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $('키워드 설정').item.json.keyword }}"
+            },
+            {
+              "name": "display",
+              "value": "10"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Naver-Client-Id",
+              "value": "YOUR_NAVER_CLIENT_ID"
+            },
+            {
+              "name": "X-Naver-Client-Secret",
+              "value": "YOUR_NAVER_CLIENT_SECRET"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-05",
+      "name": "네이버 카페",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1150,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "q",
+              "value": "={{ $('키워드 설정').item.json.keyword }}"
+            },
+            {
+              "name": "type",
+              "value": "video"
+            },
+            {
+              "name": "maxResults",
+              "value": "8"
+            },
+            {
+              "name": "order",
+              "value": "relevance"
+            },
+            {
+              "name": "regionCode",
+              "value": "KR"
+            },
+            {
+              "name": "relevanceLanguage",
+              "value": "ko"
+            },
+            {
+              "name": "key",
+              "value": "YOUR_YOUTUBE_API_KEY"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-06",
+      "name": "유튜브 검색",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1380,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const ids = [];\nfor (const item of $input.all()) {\n  const its = item.json.items || [];\n  for (const v of its) { if (v.id && v.id.videoId) ids.push(v.id.videoId); }\n}\nconst unique = [...new Set(ids)].slice(0, 40);\nreturn [{ json: { idString: unique.join(',') } }];"
+      },
+      "id": "node-07",
+      "name": "영상ID 추출",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1610,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/videos",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet,statistics"
+            },
+            {
+              "name": "id",
+              "value": "={{ $json.idString }}"
+            },
+            {
+              "name": "key",
+              "value": "YOUR_YOUTUBE_API_KEY"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-08",
+      "name": "유튜브 통계",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1840,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = ($input.first().json.items) || [];\nconst sorted = items.slice().sort((a, b) =>\n  Number(b.statistics?.viewCount || 0) - Number(a.statistics?.viewCount || 0));\nreturn sorted.slice(0, 8).map(v => ({ json: {\n  videoId: v.id,\n  title: v.snippet?.title || '',\n  viewCount: v.statistics?.viewCount || '0',\n  likeCount: v.statistics?.likeCount || '0'\n}}));"
+      },
+      "id": "node-09",
+      "name": "인기영상 선별",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2070,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/commentThreads",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "videoId",
+              "value": "={{ $json.videoId }}"
+            },
+            {
+              "name": "maxResults",
+              "value": "10"
+            },
+            {
+              "name": "order",
+              "value": "relevance"
+            },
+            {
+              "name": "key",
+              "value": "YOUR_YOUTUBE_API_KEY"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-10",
+      "name": "유튜브 댓글",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2300,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "http://www.law.go.kr/DRF/lawSearch.do",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "OC",
+              "value": "YOUR_LAW_OC_ID"
+            },
+            {
+              "name": "target",
+              "value": "law"
+            },
+            {
+              "name": "type",
+              "value": "JSON"
+            },
+            {
+              "name": "query",
+              "value": "의료법"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-11",
+      "name": "법령 검색",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2530,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "let lawId = '';\ntry {\n  const res = $input.first().json;\n  const laws = res?.LawSearch?.law;\n  const arr = Array.isArray(laws) ? laws : (laws ? [laws] : []);\n  const exact = arr.find(l => String(l['법령명한글'] || '').trim() === '의료법');\n  lawId = exact ? String(exact['법령ID'] || '') : '';\n} catch (e) {}\nreturn [{ json: { lawId } }];"
+      },
+      "id": "node-12",
+      "name": "법령ID 추출",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://www.law.go.kr/DRF/lawService.do",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "OC",
+              "value": "YOUR_LAW_OC_ID"
+            },
+            {
+              "name": "target",
+              "value": "law"
+            },
+            {
+              "name": "type",
+              "value": "JSON"
+            },
+            {
+              "name": "ID",
+              "value": "={{ $json.lawId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-13",
+      "name": "법령 본문 조회",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2990,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 국가법령정보센터 API 실패/미승인 시에도 아래 폴백 요약으로 파이프라인은 계속 동작합니다.\nconst FALLBACK = `의료법 제56조(의료광고의 금지 등) 주요 금지 유형(내장 요약):\n1. 평가받지 않은 신의료기술에 관한 광고\n2. 치료효과를 보장하는 등 소비자를 현혹할 우려가 있는 내용 (예: '완치', '100% 효과', '부작용 전혀 없음')\n3. 환자의 치료경험담을 광고에 활용하여 치료효과를 오인하게 할 우려가 있는 내용\n4. 다른 의료인·의료기관과 비교하는 내용\n5. 다른 의료인 등을 비방하는 내용\n6. 수술 장면 등 직접적인 시술행위를 노출하는 내용\n7. 심각한 부작용 등 중요한 정보를 누락하는 내용\n8. 객관적인 사실을 과장하는 내용\n9. 법적 근거가 없는 자격이나 명칭을 표방하는 내용\n10. 신문·방송·잡지 등을 이용하여 기사(記事) 또는 전문가 의견 형태로 표현되는 광고\n※ 보청기 등 의료기기 콘텐츠에는 의료기기법상 과대광고 금지(효능·효과 보장, 최상급 표현 등)도 함께 적용됨.`;\nlet text = '';\ntry {\n  const body = $input.first().json;\n  const jos = body?.법령?.조문?.조문단위;\n  const arr = Array.isArray(jos) ? jos : (jos ? [jos] : []);\n  const jo56 = arr.find(j => String(j.조문번호) === '56');\n  if (jo56) text = JSON.stringify(jo56).slice(0, 6000);\n} catch (e) {}\nreturn [{ json: {\n  lawText: text || FALLBACK,\n  lawSource: text ? '국가법령정보센터 API(실시간 조회)' : '내장 폴백(요약) — API 미연동/실패 상태'\n} }];"
+      },
+      "id": "node-14",
+      "name": "조문 추출 (폴백 내장)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const strip = s => String(s || '')\n  .replace(/<[^>]*>/g, '')\n  .replace(/&quot;/g, '\"').replace(/&amp;/g, '&')\n  .replace(/&lt;/g, '<').replace(/&gt;/g, '>');\n\nconst lines = [];\nconst collect = (nodeName, label, max) => {\n  try {\n    for (const item of $(nodeName).all()) {\n      const its = item.json.items || [];\n      for (const r of its.slice(0, max)) {\n        lines.push(`[${label}] ${strip(r.title)} | ${strip(r.description).slice(0, 150)} | ${r.postdate || r.pubDate || ''} | ${r.link || ''}`);\n      }\n    }\n  } catch (e) {}\n};\ncollect('네이버 뉴스', '뉴스', 10);\ncollect('네이버 블로그', '블로그', 10);\ncollect('네이버 카페', '카페', 8);\ntry {\n  for (const item of $('인기영상 선별').all()) {\n    const j = item.json;\n    lines.push(`[유튜브] ${strip(j.title)} | 조회수 ${j.viewCount} | 좋아요 ${j.likeCount} | https://youtube.com/watch?v=${j.videoId}`);\n  }\n} catch (e) {}\ntry {\n  for (const item of $('유튜브 댓글').all()) {\n    const its = item.json.items || [];\n    for (const c of its.slice(0, 5)) {\n      const s = c.snippet?.topLevelComment?.snippet;\n      if (s) lines.push(`[유튜브댓글] ${strip(s.textDisplay).slice(0, 120)} (좋아요 ${s.likeCount || 0})`);\n    }\n  }\n} catch (e) {}\n\nconst digest = lines.join('\\n').slice(0, 45000);\nconst prompt = `당신은 청력·보청기·치매 예방 헬스케어 기업 scatup의 콘텐츠 전략가입니다.\n타겟 고객: 40~50대(남녀 약 6:4), 부모님 효도상품과 가족 소통에 대한 니즈가 큰 고객.\n\n아래는 네이버(뉴스·블로그·카페)와 유튜브(영상·댓글)에서 오늘 수집한 원자료입니다.\n\n<수집자료>\n${digest}\n</수집자료>\n\n다음을 수행하세요:\n1. 관련성 낮은 자료(무관한 광고성 글, 다른 주제)는 제외하고 관련성 스코어링\n2. 급상승/주목 토픽 3~5개 도출 (각각 근거 명시)\n3. 감성 포인트: 카페글·유튜브 댓글에서 드러나는 고객의 감정과 고민 요약\n4. 블로그 소재 후보 3개 제안 — 각각 제목 방향, 타겟 니즈, SEO 키워드, 근거 링크 포함\n5. 그중 1순위 소재 1개를 선정하고 선정 이유 설명\n\n반드시 아래 JSON 형식으로만 응답하세요. 다른 텍스트나 마크다운 코드블록을 절대 붙이지 마세요:\n{\"topics\":[{\"topic\":\"\",\"evidence\":\"\"}],\"sentiment\":\"\",\"candidates\":[{\"title_direction\":\"\",\"need\":\"\",\"seo_keywords\":[],\"links\":[]}],\"selected\":{\"title_direction\":\"\",\"reason\":\"\",\"seo_keywords\":[],\"links\":[]}}`;\n\nreturn [{ json: { prompt, digest } }];"
+      },
+      "id": "node-15",
+      "name": "데이터 취합 + 인사이트 프롬프트",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3450,
+        0
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "YOUR_ANTHROPIC_API_KEY"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 3000, messages: [{ role: 'user', content: $json.prompt }] }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "node-16",
+      "name": "Claude ① 인사이트",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3680,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "let out = {};\ntry {\n  let t = String($input.first().json.content[0].text).trim();\n  t = t.replace(/^```json/i, '').replace(/^```/, '').replace(/```$/, '').trim();\n  out = JSON.parse(t);\n} catch (e) {\n  out = { parseError: true, raw: JSON.stringify($input.first().json).slice(0, 2000) };\n}\nreturn [{ json: { insight: out } }];"
+      },
+      "id": "node-17",
+      "name": "인사이트 파싱",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3910,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ★ 지식베이스: 아래 백틱 안에 난청 관련 내부 문서(텍스트 변환본)를 붙여넣으세요.\n//   문서가 길면 핵심 1~2개만. 비워둬도 동작합니다 (그 경우 보수적으로 작성하도록 지시됨).\nconst KNOWLEDGE = `[여기에 지식베이스 문서 텍스트를 붙여넣으세요]`;\n\nconst ins = ($input.first().json.insight) || {};\nconst sel = ins.selected || {};\nconst prompt = `당신은 scatup(청력·보청기·치매 예방 헬스케어)의 시니어 블로그 에디터입니다.\n타겟 독자: 40~50대, 부모님의 난청·보청기·치매 예방에 관심이 큰 자녀와 당사자.\n톤앤매너: 따뜻하고 신뢰감 있게, 전문용어는 쉽게 풀어서, 과장 없이.\n\n선정된 소재:\n- 방향: ${sel.title_direction || '(인사이트 파싱 실패 — 난청/보청기 관련 최근 주목 주제를 스스로 선정해 작성)'}\n- 선정 이유: ${sel.reason || ''}\n- SEO 키워드: ${(sel.seo_keywords || []).join(', ')}\n- 근거 링크: ${(sel.links || []).join(' , ')}\n\n내부 지식베이스 (사실 근거로만 활용):\n<지식베이스>\n${KNOWLEDGE}\n</지식베이스>\n\n작성 규칙:\n1. 네이버 블로그용 글. 소제목(목차)이 있는 1,500~2,500자 본문.\n2. 제목 3안 — SEO 키워드를 자연스럽게 포함.\n3. 해시태그 10개.\n4. 금지: 치료효과 단정('완치', '100%', '부작용 없음'), 체험담으로 효과 보장, 타사 비교·비방.\n5. 근거가 불확실한 의학적 주장 금지. 지식베이스에 근거가 없으면 '전문의 상담 권장' 방향으로 서술.\n\n반드시 아래 JSON 형식으로만 응답하세요. 코드블록 금지:\n{\"titles\":[\"\",\"\",\"\"],\"body\":\"\",\"hashtags\":[],\"evidence_links\":[]}`;\n\nreturn [{ json: { prompt } }];"
+      },
+      "id": "node-18",
+      "name": "초안 프롬프트 (지식베이스 포함)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4140,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "YOUR_ANTHROPIC_API_KEY"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 6000, messages: [{ role: 'user', content: $json.prompt }] }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "node-19",
+      "name": "Claude ② 초안 생성",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4370,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "let draft = {};\ntry {\n  let t = String($input.first().json.content[0].text).trim();\n  t = t.replace(/^```json/i, '').replace(/^```/, '').replace(/```$/, '').trim();\n  draft = JSON.parse(t);\n} catch (e) {\n  draft = { parseError: true, raw: String($input.first().json.content?.[0]?.text || '').slice(0, 3000) };\n}\nreturn [{ json: { draft } }];"
+      },
+      "id": "node-20",
+      "name": "초안 파싱",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4600,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const lawInfo = $('조문 추출 (폴백 내장)').first().json;\nconst digest = $('데이터 취합 + 인사이트 프롬프트').first().json.digest || '';\nconst draft = ($input.first().json.draft) || {};\n\n// ★ 학습 루프: 담당자가 2단계(애매함) 건을 판단할 때마다 아래에 사례를 추가하세요.\n//   형식 예) \"표현: 착용 후 대화가 훨씬 편해졌다는 후기가 많습니다 → 판단: 수정 → 이유: 체험담 기반 효과 암시\"\nconst CASE_EXAMPLES = `(아직 축적된 사례 없음)`;\n\nconst prompt = `당신은 의료광고 심의 전문가입니다. 아래 블로그 초안을 의료법 및 의료기기 광고 규정 관점에서 검수하세요.\n\n<법령 기준 (출처: ${lawInfo.lawSource})>\n${lawInfo.lawText}\n</법령 기준>\n\n<과거 담당자 판단 사례 (판단 기준으로 참고)>\n${CASE_EXAMPLES}\n</과거 담당자 판단 사례>\n\n<검수 대상 초안>\n제목 후보: ${(draft.titles || []).join(' / ')}\n본문:\n${draft.body || '(초안 생성 실패 — verdict를 담당자확인필요로 처리할 것)'}\n해시태그: ${(draft.hashtags || []).join(' ')}\n</검수 대상 초안>\n\n<수집 원문 일부 (표절 자체점검용)>\n${digest.slice(0, 15000)}\n</수집 원문 일부>\n\n수행할 작업:\n1. [의료법 2단계 판정]\n   - 명백한 위반(치료효과 단정, 체험담 효과 보장, 비교광고 등 법령 문언상 명백한 경우): 해당 표현을 직접 순화·수정한 전체 본문을 제시 → 판정 \"수정됨\"\n   - 애매한 표현(맥락 해석 필요, 완곡한 효과 암시, 법령에 열거되지 않은 표현): 수정하지 말고 해당 문장과 이유만 명시 → 판정 \"담당자확인필요\"\n   - 위반 없음 → 판정 \"통과\"\n   - 애매한 표현이 하나라도 있으면 전체 판정은 반드시 \"담당자확인필요\"\n2. [표절 자체점검] 수집 원문과 문장 단위로 유사한 표현이 있으면 지적하고 수정본에 반영.\n\n반드시 아래 JSON 형식으로만 응답하세요. 코드블록 금지:\n{\"verdict\":\"통과|수정됨|담당자확인필요\",\"modified_body\":\"(수정한 경우 전체 수정 본문, 아니면 빈 문자열)\",\"issues\":[{\"type\":\"의료법|표절\",\"expression\":\"\",\"reason\":\"\",\"action\":\"자동수정|담당자확인\"}],\"summary\":\"\"}`;\n\nreturn [{ json: { prompt } }];"
+      },
+      "id": "node-21",
+      "name": "판정 프롬프트 (의료법+표절)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4830,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "YOUR_ANTHROPIC_API_KEY"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 8000, messages: [{ role: 'user', content: $json.prompt }] }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "node-22",
+      "name": "Claude ③ 의료법 판정",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5060,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const draft = $('초안 파싱').first().json.draft || {};\nconst insight = $('인사이트 파싱').first().json.insight || {};\n\n// Fail-safe 원칙: 검수 응답이 실패/파싱불가면 무조건 '담당자확인필요'. 자동 통과는 절대 없음.\nlet review = { verdict: '담당자확인필요', modified_body: '', issues: [],\n               summary: '검수 응답 오류/파싱 실패 — Fail-safe에 따라 담당자 확인으로 자동 전환' };\ntry {\n  let t = String($input.first().json.content[0].text).trim();\n  t = t.replace(/^```json/i, '').replace(/^```/, '').replace(/```$/, '').trim();\n  const parsed = JSON.parse(t);\n  if (['통과', '수정됨', '담당자확인필요'].includes(parsed.verdict)) review = parsed;\n} catch (e) {}\n\nconst finalBody = (review.modified_body && review.modified_body.length > 50)\n  ? review.modified_body : (draft.body || '(본문 생성 실패)');\nconst title = (draft.titles && draft.titles[0]) || '(제목 생성 실패)';\nconst today = new Date().toISOString().slice(0, 10);\n\nreturn [{ json: { verdict: review.verdict, review, draft, insight, finalBody, title, today } }];"
+      },
+      "id": "node-23",
+      "name": "최종 조립 (Fail-safe)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5290,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $input.first().json;\nconst chunk = (s, n = 1800) => {\n  const out = []; s = String(s || '');\n  for (let i = 0; i < s.length; i += n) out.push(s.slice(i, i + n));\n  return out.length ? out : [''];\n};\nconst para = t => ({ object: 'block', type: 'paragraph',\n  paragraph: { rich_text: [{ type: 'text', text: { content: String(t).slice(0, 1900) } }] } });\nconst h2 = t => ({ object: 'block', type: 'heading_2',\n  heading_2: { rich_text: [{ type: 'text', text: { content: String(t).slice(0, 1900) } }] } });\n\nconst children = [];\nchildren.push(h2('판정: ' + j.verdict));\nchildren.push(para('검수 요약: ' + (j.review.summary || '')));\nfor (const iss of (j.review.issues || []).slice(0, 10)) {\n  children.push(para(`[${iss.type}] \"${String(iss.expression || '').slice(0, 150)}\" → ${iss.action} (${String(iss.reason || '').slice(0, 200)})`));\n}\nchildren.push(h2('제목 후보 3안'));\nfor (const t of (j.draft.titles || [])) children.push(para(t));\nchildren.push(h2('본문 (검수 반영 최종본)'));\nfor (const c of chunk(j.finalBody)) children.push(para(c));\nchildren.push(h2('해시태그'));\nchildren.push(para((j.draft.hashtags || []).join(' ')));\nchildren.push(h2('근거 링크'));\nfor (const l of (((j.insight || {}).selected || {}).links || []).slice(0, 10)) children.push(para(l));\n\nconst notionBody = {\n  parent: { database_id: 'YOUR_NOTION_DATABASE_ID' },\n  properties: {\n    // ★ Notion DB의 '제목(title)' 속성 이름이 '이름'이 아니면 아래 키를 그 이름으로 바꾸세요 (영문 DB는 보통 'Name')\n    '이름': { title: [{ text: { content: `[${j.verdict}] ${j.title} (${j.today})`.slice(0, 190) } }] }\n  },\n  children: children.slice(0, 95)\n};\nreturn [{ json: { notionBody } }];"
+      },
+      "id": "node-24",
+      "name": "Notion 본문 구성",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/pages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_NOTION_API_KEY"
+            },
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.notionBody) }}",
+        "options": {}
+      },
+      "id": "node-25",
+      "name": "Notion 페이지 생성",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5750,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const base = $('최종 조립 (Fail-safe)').first().json;\nconst notionUrl = $input.first().json.url || '(Notion 저장 실패 — n8n 실행 결과에서 초안 확인)';\nconst emoji = base.verdict === '통과' ? '✅' : (base.verdict === '수정됨' ? '🛠️' : '🚨');\nconst issueCount = (base.review.issues || []).length;\nconst text = `${emoji} [${base.verdict}] 블로그 초안 검수 요청 (${base.today})\n제목: ${base.title}\n지적 사항: ${issueCount}건\n검수 요약: ${String(base.review.summary || '').slice(0, 300)}\nNotion 검수함: ${notionUrl}\n※ 발행은 담당자 검수·승인 후 직접 진행`;\nreturn [{ json: { slackBody: { text } } }];"
+      },
+      "id": "node-26",
+      "name": "슬랙 메시지 구성",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5980,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "YOUR_SLACK_WEBHOOK_URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.slackBody) }}",
+        "options": {}
+      },
+      "id": "node-27",
+      "name": "슬랙 전송",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6210,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "정기 실행 트리거": {
+      "main": [
+        [
+          {
+            "node": "키워드 설정",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "키워드 설정": {
+      "main": [
+        [
+          {
+            "node": "네이버 뉴스",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "네이버 뉴스": {
+      "main": [
+        [
+          {
+            "node": "네이버 블로그",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "네이버 블로그": {
+      "main": [
+        [
+          {
+            "node": "네이버 카페",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "네이버 카페": {
+      "main": [
+        [
+          {
+            "node": "유튜브 검색",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "유튜브 검색": {
+      "main": [
+        [
+          {
+            "node": "영상ID 추출",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "영상ID 추출": {
+      "main": [
+        [
+          {
+            "node": "유튜브 통계",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "유튜브 통계": {
+      "main": [
+        [
+          {
+            "node": "인기영상 선별",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "인기영상 선별": {
+      "main": [
+        [
+          {
+            "node": "유튜브 댓글",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "유튜브 댓글": {
+      "main": [
+        [
+          {
+            "node": "법령 검색",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "법령 검색": {
+      "main": [
+        [
+          {
+            "node": "법령ID 추출",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "법령ID 추출": {
+      "main": [
+        [
+          {
+            "node": "법령 본문 조회",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "법령 본문 조회": {
+      "main": [
+        [
+          {
+            "node": "조문 추출 (폴백 내장)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "조문 추출 (폴백 내장)": {
+      "main": [
+        [
+          {
+            "node": "데이터 취합 + 인사이트 프롬프트",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "데이터 취합 + 인사이트 프롬프트": {
+      "main": [
+        [
+          {
+            "node": "Claude ① 인사이트",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude ① 인사이트": {
+      "main": [
+        [
+          {
+            "node": "인사이트 파싱",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "인사이트 파싱": {
+      "main": [
+        [
+          {
+            "node": "초안 프롬프트 (지식베이스 포함)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "초안 프롬프트 (지식베이스 포함)": {
+      "main": [
+        [
+          {
+            "node": "Claude ② 초안 생성",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude ② 초안 생성": {
+      "main": [
+        [
+          {
+            "node": "초안 파싱",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "초안 파싱": {
+      "main": [
+        [
+          {
+            "node": "판정 프롬프트 (의료법+표절)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "판정 프롬프트 (의료법+표절)": {
+      "main": [
+        [
+          {
+            "node": "Claude ③ 의료법 판정",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude ③ 의료법 판정": {
+      "main": [
+        [
+          {
+            "node": "최종 조립 (Fail-safe)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "최종 조립 (Fail-safe)": {
+      "main": [
+        [
+          {
+            "node": "Notion 본문 구성",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notion 본문 구성": {
+      "main": [
+        [
+          {
+            "node": "Notion 페이지 생성",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notion 페이지 생성": {
+      "main": [
+        [
+          {
+            "node": "슬랙 메시지 구성",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "슬랙 메시지 구성": {
+      "main": [
+        [
+          {
+            "node": "슬랙 전송",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
